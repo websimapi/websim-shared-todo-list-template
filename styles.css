@@ -139,30 +139,108 @@ input[type="search"] {
 .user-search-item {
   display: flex;
   align-items: center;
-  padding: 0.5rem;
+  padding: 0.75rem;
   cursor: pointer;
+  position: relative;
 }
 
 .user-search-item:hover {
   background: var(--bg);
 }
 
-.user-search-item img {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  margin-right: 0.5rem;
+.user-search-item.selected {
+  background: var(--bg);
 }
 
-.header {
+.checkmark {
+  position: absolute;
+  right: 1rem;
+  color: var(--primary);
+  font-weight: bold;
+}
+
+.no-results {
+  text-align: center;
+  padding: 1rem;
+  color: var(--text-secondary);
+}
+
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-card {
+  background: var(--surface);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  padding: 1.5rem;
+  width: 90%;
+  max-width: 500px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.cancel-button {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.cancel-button:hover {
+  background: var(--bg);
+}
+
+.manual-username-form {
+  display: flex;
+  gap: 0.5rem;
   margin-bottom: 1rem;
+}
+
+.manual-username-form input {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.add-button {
+  white-space: nowrap;
+}
+
+.search-input {
+  margin-bottom: 0.5rem;
 }
 
 .loading {
   text-align: center;
-  padding: 2rem;
+  padding: 1rem;
   color: var(--text-secondary);
+}
+
+@media (max-width: 600px) {
+  .modal-card {
+    width: 95%;
+    padding: 1rem;
+  }
+
+  .manual-username-form {
+    flex-direction: column;
+  }
+
+  .add-button {
+    width: 100%;
+  }
 }

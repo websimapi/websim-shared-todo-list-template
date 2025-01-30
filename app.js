@@ -129,6 +129,8 @@ function NewTodoList({ onClose, room, username }) {
   const [assignees, setAssignees] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [manualUsername, setManualUsername] = useState('');
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -137,10 +139,9 @@ function NewTodoList({ onClose, room, username }) {
         let allUsers = [];
         let cursor = null;
         
-        // Keep fetching until we have all users
         do {
           const queryParams = new URLSearchParams({
-            first: 100 // Max allowed per request
+            first: 100
           });
           
           if (cursor) {
@@ -153,7 +154,6 @@ function NewTodoList({ onClose, room, username }) {
           
           allUsers = [...allUsers, ...users];
           
-          // Check if there's more data to fetch
           if (data.following.meta.has_next_page) {
             cursor = data.following.meta.end_cursor;
           } else {
@@ -173,16 +173,21 @@ function NewTodoList({ onClose, room, username }) {
     fetchUsers();
   }, []);
 
+  const filteredUsers = searchResults.filter(user => 
+    user.username.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const createList = async () => {
     if (!title.trim()) return;
 
-    await room.collection('todolist').create({
+    const newList = await room.collection('todolist').create({
       title: title.trim(),
       creator: username,
       assignees: [...assignees],
       created_at: new Date().toISOString()
     });
 
+    room.collection('todolist').subscribe(() => {});
     onClose();
   };
 
@@ -192,56 +197,89 @@ function NewTodoList({ onClose, room, username }) {
     }
   };
 
+  const addManualAssignee = (e) => {
+    e.preventDefault();
+    if (manualUsername.trim() && !assignees.includes(manualUsername.trim())) {
+      setAssignees([...assignees, manualUsername.trim()]);
+      setManualUsername('');
+    }
+  };
+
   const removeAssignee = (username) => {
     setAssignees(assignees.filter(a => a !== username));
   };
 
   return (
-    <div className="card">
-      <h2>Create New Todo List</h2>
-      <input
-        type="text"
-        placeholder="List title..."
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-      />
+    <div className="modal-overlay">
+      <div className="modal-card">
+        <h2>Create New Todo List</h2>
+        <input
+          type="text"
+          placeholder="List title..."
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
 
-      <h3>Select Users from Following</h3>
-
-      <div className="user-list">
-        {assignees.map(assignee => (
-          <div key={assignee} className="user-chip">
-            <img src={`https://images.websim.ai/avatar/${assignee}`} alt={assignee} />
-            @{assignee}
-            <button onClick={() => removeAssignee(assignee)}>&times;</button>
-          </div>
-        ))}
-      </div>
-
-      <div className="user-search-results">
-        {loading ? (
-          <div className="loading">Loading users...</div>
-        ) : (
-          searchResults.map(user => (
-            <div 
-              key={user.id}
-              className="user-search-item"
-              onClick={() => addAssignee(user)}
-            >
-              <img src={user.avatar_url || `https://images.websim.ai/avatar/${user.username}`} alt={user.username} />
-              @{user.username}
+        <h3>Assign Users</h3>
+        <div className="user-list">
+          {assignees.map(assignee => (
+            <div key={assignee} className="user-chip">
+              <img src={`https://images.websim.ai/avatar/${assignee}`} alt={assignee} />
+              @{assignee}
+              <button onClick={() => removeAssignee(assignee)}>&times;</button>
             </div>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
 
-      <div style={{ marginTop: '1rem' }}>
-        <button onClick={createList} disabled={!title.trim() || !assignees.length}>
-          Create List
-        </button>
-        <button onClick={onClose} style={{ marginLeft: '0.5rem', background: 'none', color: 'var(--text)' }}>
-          Cancel
-        </button>
+        <form onSubmit={addManualAssignee} className="manual-username-form">
+          <input
+            type="text"
+            placeholder="Manually enter username..."
+            value={manualUsername}
+            onChange={(e) => setManualUsername(e.target.value)}
+          />
+          <button type="submit" className="add-button">Add</button>
+        </form>
+
+        <h3>Search Following</h3>
+        <input
+          type="text"
+          placeholder="Search following..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="search-input"
+        />
+
+        <div className="user-search-results">
+          {loading ? (
+            <div className="loading">Loading users...</div>
+          ) : filteredUsers.length === 0 ? (
+            <div className="no-results">No users found</div>
+          ) : (
+            filteredUsers.map(user => (
+              <div 
+                key={user.id}
+                className={`user-search-item ${assignees.includes(user.username) ? 'selected' : ''}`}
+                onClick={() => addAssignee(user)}
+              >
+                <img src={user.avatar_url || `https://images.websim.ai/avatar/${user.username}`} alt={user.username} />
+                @{user.username}
+                {assignees.includes(user.username) && (
+                  <span className="checkmark">✓</span>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+
+        <div className="modal-actions">
+          <button onClick={createList} disabled={!title.trim() || !assignees.length}>
+            Create List
+          </button>
+          <button onClick={onClose} className="cancel-button">
+            Cancel
+          </button>
+        </div>
       </div>
     </div>
   );

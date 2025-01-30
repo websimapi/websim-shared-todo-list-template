@@ -17,9 +17,9 @@ function App() {
 
   const filteredLists = lists.filter(list => {
     if (activeTab === 'my') {
-      return list.creator === username;
+      return list.creator === username || list.assignees?.includes(username);
     } else {
-      return list.assignees?.includes(username);
+      return list.assignees?.includes(username) && list.creator !== username;
     }
   });
 
@@ -61,6 +61,8 @@ function App() {
 }
 
 function TodoList({ list, room, username }) {
+  const [newItemText, setNewItemText] = useState('');
+  
   const items = React.useSyncExternalStore(
     room.collection('todoitem').filter({ listId: list.id }).subscribe,
     room.collection('todoitem').filter({ listId: list.id }).getList
@@ -75,17 +77,17 @@ function TodoList({ list, room, username }) {
   };
 
   const addItem = async (e) => {
-    if (e.key !== 'Enter' || !e.target.value.trim()) return;
-    if (username !== list.creator) return;
+    e.preventDefault();
+    if (!newItemText.trim() || username !== list.creator) return;
 
     await room.collection('todoitem').create({
       listId: list.id,
-      text: e.target.value.trim(),
+      text: newItemText.trim(),
       completed: false,
       created_at: new Date().toISOString()
     });
 
-    e.target.value = '';
+    setNewItemText('');
   };
 
   return (
@@ -100,11 +102,15 @@ function TodoList({ list, room, username }) {
         ))}
       </div>
       {username === list.creator && (
-        <input
-          type="text"
-          placeholder="Add new item..."
-          onKeyUp={addItem}
-        />
+        <form onSubmit={addItem} className="add-item-form">
+          <input
+            type="text"
+            placeholder="Add new item..."
+            value={newItemText}
+            onChange={(e) => setNewItemText(e.target.value)}
+          />
+          <button type="submit" disabled={!newItemText.trim()}>Add</button>
+        </form>
       )}
       {items.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(item => (
         <div 

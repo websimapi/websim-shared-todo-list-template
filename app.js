@@ -25,12 +25,15 @@ function App() {
     return lists.filter(list => {
       if (!currentUsername) return false;
       
-      if (activeTab === 'my') {
-        return list.creator === currentUsername;
-      } else {
-        // Check if user is in assignees array
-        return Array.isArray(list.assignees) && list.assignees.includes(currentUsername);
-      }
+      const matchesTab = {
+        'my': () => list.creator === currentUsername && !list.archived,
+        'assigned': () => Array.isArray(list.assignees) && 
+                         list.assignees.includes(currentUsername) && 
+                         !list.archived,
+        'archived': () => list.creator === currentUsername && list.archived
+      };
+      
+      return matchesTab[activeTab]?.() || false;
     });
   }, [lists, currentUsername, activeTab]);
 
@@ -42,6 +45,15 @@ function App() {
   if (!currentUsername) {
     return <div className="container">Loading...</div>;
   }
+
+  const getEmptyStateMessage = () => {
+    switch(activeTab) {
+      case 'my': return "You haven't created any todo lists yet";
+      case 'assigned': return "No todo lists are assigned to you";
+      case 'archived': return "You don't have any archived lists";
+      default: return "No lists to display";
+    }
+  };
 
   return (
     <div className="container">
@@ -63,14 +75,17 @@ function App() {
         >
           Assigned to Me
         </div>
+        <div 
+          className={`tab ${activeTab === 'archived' ? 'active' : ''}`}
+          onClick={() => setActiveTab('archived')}
+        >
+          Archived
+        </div>
       </div>
 
       {sortedLists.length === 0 && (
         <div className="card empty-state">
-          {activeTab === 'my' ? 
-            "You haven't created any todo lists yet" :
-            "No todo lists are assigned to you"
-          }
+          {getEmptyStateMessage()}
         </div>
       )}
 
@@ -122,13 +137,62 @@ function TodoList({ list, room, username }) {
     e.target.value = '';
   };
 
+  const archiveList = async () => {
+    if (username !== list.creator) return;
+    await room.collection('todolist').update(list.id, {
+      archived: true
+    });
+  };
+
+  const unarchiveList = async () => {
+    if (username !== list.creator) return;
+    await room.collection('todolist').update(list.id, {
+      archived: false
+    });
+  };
+
+  const deleteList = async () => {
+    if (username !== list.creator) return;
+    if (!confirm('Are you sure you want to permanently delete this list?')) return;
+    
+    // Delete all todo items in the list
+    const deleteItemPromises = items.map(item =>
+      room.collection('todoitem').delete(item.id)
+    );
+    await Promise.all(deleteItemPromises);
+    
+    // Delete the list itself
+    await room.collection('todolist').delete(list.id);
+  };
+
   const sortedItems = [...items].sort((a, b) => 
     new Date(a.created_at) - new Date(b.created_at)
   );
 
   return (
     <div className="card">
-      <h2>{list.title}</h2>
+      <div className="list-header">
+        <h2>{list.title}</h2>
+        {username === list.creator && (
+          <div className="list-actions">
+            {list.archived ? (
+              <>
+                <button onClick={unarchiveList} className="secondary-button">
+                  Unarchive
+                </button>
+                <button onClick={deleteList} className="danger-button">
+                  Delete
+                </button>
+              </>
+            ) : (
+              <button onClick={archiveList} className="secondary-button">
+                Archive
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      
       <div className="user-list">
         {list.assignees?.map(assignee => (
           <div key={assignee} className="user-chip">
@@ -137,13 +201,15 @@ function TodoList({ list, room, username }) {
           </div>
         ))}
       </div>
-      {username === list.creator && (
+      
+      {username === list.creator && !list.archived && (
         <input
           type="text"
           placeholder="Add new item..."
           onKeyUp={addItem}
         />
       )}
+      
       {sortedItems.map(item => (
         <div 
           key={item.id}
@@ -153,11 +219,15 @@ function TodoList({ list, room, username }) {
             type="checkbox"
             checked={item.completed}
             onChange={() => toggleItem(item)}
-            disabled={!list.assignees?.includes(username)}
+            disabled={!list.assignees?.includes(username) || list.archived}
           />
           {item.text}
         </div>
       ))}
+      
+      {list.archived && (
+        <div className="archived-badge">Archived</div>
+      )}
     </div>
   );
 }

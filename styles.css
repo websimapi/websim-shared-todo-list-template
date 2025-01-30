@@ -78,6 +78,42 @@ input[type="search"] {
   color: var(--text-secondary);
 }
 
+.todo-item-input {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.todo-item-input input {
+  flex: 1;
+  margin-bottom: 0;
+}
+
+.remove-button {
+  background: none;
+  color: var(--text-secondary);
+  border: none;
+  font-size: 1.25rem;
+  padding: 0 0.5rem;
+}
+
+.remove-button:hover {
+  color: #ef4444;
+  background: none;
+}
+
+.add-todo-button {
+  width: 100%;
+  margin-bottom: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px dashed var(--border);
+}
+
+.add-todo-button:hover {
+  background: var(--border);
+}
+
 .user-list {
   display: flex;
   flex-wrap: wrap;

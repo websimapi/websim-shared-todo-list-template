@@ -6,6 +6,7 @@ function App() {
   const [newTodoList, setNewTodoList] = useState(null);
   const [currentUsername, setCurrentUsername] = useState(null);
   
+  // Subscribe to todolist updates
   const lists = React.useSyncExternalStore(
     room.collection('todolist').subscribe,
     room.collection('todolist').getList
@@ -20,18 +21,21 @@ function App() {
     fetchUsername();
   }, []);
 
-  const filteredLists = lists.filter(list => {
-    if (!currentUsername) return false;
-    
-    if (activeTab === 'my') {
-      return list.creator === currentUsername;
-    } else {
-      return list.assignees?.includes(currentUsername);
-    }
-  });
+  const filteredLists = useMemo(() => {
+    return lists.filter(list => {
+      if (!currentUsername) return false;
+      
+      if (activeTab === 'my') {
+        return list.creator === currentUsername;
+      } else {
+        // Check if user is in assignees array
+        return Array.isArray(list.assignees) && list.assignees.includes(currentUsername);
+      }
+    });
+  }, [lists, currentUsername, activeTab]);
 
   // Sort lists by creation date, newest first
-  const sortedLists = filteredLists.sort((a, b) => 
+  const sortedLists = [...filteredLists].sort((a, b) => 
     new Date(b.created_at) - new Date(a.created_at)
   );
 
@@ -118,6 +122,10 @@ function TodoList({ list, room, username }) {
     e.target.value = '';
   };
 
+  const sortedItems = [...items].sort((a, b) => 
+    new Date(a.created_at) - new Date(b.created_at)
+  );
+
   return (
     <div className="card">
       <h2>{list.title}</h2>
@@ -136,7 +144,7 @@ function TodoList({ list, room, username }) {
           onKeyUp={addItem}
         />
       )}
-      {items.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(item => (
+      {sortedItems.map(item => (
         <div 
           key={item.id}
           className={`todo-item ${item.completed ? 'completed' : ''}`}
@@ -161,6 +169,7 @@ function NewTodoList({ onClose, room, username }) {
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [manualUsername, setManualUsername] = useState('');
+  const [todoItems, setTodoItems] = useState(['']); // Initialize with one empty item
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -208,8 +217,13 @@ function NewTodoList({ onClose, room, username }) {
   );
 
   const createList = async () => {
-    if (!title.trim()) return;
+    if (!title.trim() || !assignees.length) return;
+    
+    // Filter out empty todo items
+    const validTodoItems = todoItems.filter(item => item.trim());
+    if (validTodoItems.length === 0) return;
 
+    // Create the todo list
     const newList = await room.collection('todolist').create({
       title: title.trim(),
       creator: username,
@@ -217,7 +231,17 @@ function NewTodoList({ onClose, room, username }) {
       created_at: new Date().toISOString()
     });
 
-    room.collection('todolist').subscribe(() => {});
+    // Create all todo items for the list
+    const itemPromises = validTodoItems.map(itemText => 
+      room.collection('todoitem').create({
+        listId: newList.id,
+        text: itemText.trim(),
+        completed: false,
+        created_at: new Date().toISOString()
+      })
+    );
+
+    await Promise.all(itemPromises);
     onClose();
   };
 
@@ -239,6 +263,22 @@ function NewTodoList({ onClose, room, username }) {
     setAssignees(assignees.filter(a => a !== username));
   };
 
+  const addTodoItem = () => {
+    setTodoItems([...todoItems, '']);
+  };
+
+  const updateTodoItem = (index, value) => {
+    const newItems = [...todoItems];
+    newItems[index] = value;
+    setTodoItems(newItems);
+  };
+
+  const removeTodoItem = (index) => {
+    if (todoItems.length <= 1) return;
+    const newItems = todoItems.filter((_, i) => i !== index);
+    setTodoItems(newItems);
+  };
+
   return (
     <div className="modal-overlay">
       <div className="modal-card">
@@ -249,6 +289,29 @@ function NewTodoList({ onClose, room, username }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
+
+        <h3>Todo Items</h3>
+        {todoItems.map((item, index) => (
+          <div key={index} className="todo-item-input">
+            <input
+              type="text"
+              placeholder={`Todo item ${index + 1}...`}
+              value={item}
+              onChange={(e) => updateTodoItem(index, e.target.value)}
+            />
+            {todoItems.length > 1 && (
+              <button 
+                onClick={() => removeTodoItem(index)}
+                className="remove-button"
+              >
+                &times;
+              </button>
+            )}
+          </div>
+        ))}
+        <button onClick={addTodoItem} className="add-todo-button">
+          Add Todo Item
+        </button>
 
         <h3>Assign Users</h3>
         <div className="user-list">
@@ -303,7 +366,10 @@ function NewTodoList({ onClose, room, username }) {
         </div>
 
         <div className="modal-actions">
-          <button onClick={createList} disabled={!title.trim() || !assignees.length}>
+          <button 
+            onClick={createList} 
+            disabled={!title.trim() || !assignees.length || !todoItems.some(item => item.trim())}
+          >
             Create List
           </button>
           <button onClick={onClose} className="cancel-button">

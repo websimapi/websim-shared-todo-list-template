@@ -130,22 +130,56 @@ function NewTodoList({ onClose, room, username }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [tab, setTab] = useState('followers');
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchUsers = async () => {
-      if (tab === 'search' && searchTerm) {
-        const response = await fetch(`/api/v1/users/${searchTerm}`);
-        const data = await response.json();
-        if (data.user) {
-          setSearchResults([data.user]);
+      setLoading(true);
+      try {
+        if (tab === 'search' && searchTerm) {
+          const response = await fetch(`/api/v1/users/${searchTerm}`);
+          const data = await response.json();
+          if (data.user) {
+            setSearchResults([data.user]);
+          }
+        } else {
+          const endpoint = tab === 'followers' ? 'followers' : 'following';
+          let allUsers = [];
+          let cursor = null;
+          
+          // Keep fetching until we have all users
+          do {
+            const queryParams = new URLSearchParams({
+              first: 100 // Max allowed per request
+            });
+            
+            if (cursor) {
+              queryParams.set('after', cursor);
+            }
+            
+            const response = await fetch(`/api/v1/user/${endpoint}?${queryParams}`);
+            const data = await response.json();
+            const users = data[endpoint].data.map(item => 
+              tab === 'followers' ? item.follow.user : item.follow.user
+            );
+            
+            allUsers = [...allUsers, ...users];
+            
+            // Check if there's more data to fetch
+            if (data[endpoint].meta.has_next_page) {
+              cursor = data[endpoint].meta.end_cursor;
+            } else {
+              cursor = null;
+            }
+          } while (cursor);
+          
+          setSearchResults(allUsers);
         }
-      } else {
-        const endpoint = tab === 'followers' ? 'followers' : 'following';
-        const response = await fetch(`/api/v1/user/${endpoint}`);
-        const data = await response.json();
-        setSearchResults(data[endpoint].data.map(item => 
-          tab === 'followers' ? item.follow.user : item.follow.user
-        ));
+      } catch (error) {
+        console.error('Error fetching users:', error);
+        setSearchResults([]);
+      } finally {
+        setLoading(false);
       }
     };
 
@@ -226,16 +260,20 @@ function NewTodoList({ onClose, room, username }) {
       </div>
 
       <div className="user-search-results">
-        {searchResults.map(user => (
-          <div 
-            key={user.id}
-            className="user-search-item"
-            onClick={() => addAssignee(user)}
-          >
-            <img src={user.avatar_url || `https://images.websim.ai/avatar/${user.username}`} alt={user.username} />
-            @{user.username}
-          </div>
-        ))}
+        {loading ? (
+          <div className="loading">Loading users...</div>
+        ) : (
+          searchResults.map(user => (
+            <div 
+              key={user.id}
+              className="user-search-item"
+              onClick={() => addAssignee(user)}
+            >
+              <img src={user.avatar_url || `https://images.websim.ai/avatar/${user.username}`} alt={user.username} />
+              @{user.username}
+            </div>
+          ))
+        )}
       </div>
 
       <div style={{ marginTop: '1rem' }}>

@@ -4,24 +4,40 @@ function App() {
   const [room] = useState(() => new WebsimSocket());
   const [activeTab, setActiveTab] = useState('my');
   const [newTodoList, setNewTodoList] = useState(null);
+  const [currentUsername, setCurrentUsername] = useState(null);
   
   const lists = React.useSyncExternalStore(
     room.collection('todolist').subscribe,
     room.collection('todolist').getList
   );
-  
-  const username = useMemo(async () => {
-    const user = await window.websim.getUser();
-    return user?.username;
+
+  // Fetch username on mount
+  useEffect(() => {
+    async function fetchUsername() {
+      const user = await window.websim.getUser();
+      setCurrentUsername(user?.username);
+    }
+    fetchUsername();
   }, []);
 
   const filteredLists = lists.filter(list => {
+    if (!currentUsername) return false;
+    
     if (activeTab === 'my') {
-      return list.creator === username || list.assignees?.includes(username);
+      return list.creator === currentUsername;
     } else {
-      return list.assignees?.includes(username) && list.creator !== username;
+      return list.assignees?.includes(currentUsername);
     }
   });
+
+  // Sort lists by creation date, newest first
+  const sortedLists = filteredLists.sort((a, b) => 
+    new Date(b.created_at) - new Date(a.created_at)
+  );
+
+  if (!currentUsername) {
+    return <div className="container">Loading...</div>;
+  }
 
   return (
     <div className="container">
@@ -45,15 +61,29 @@ function App() {
         </div>
       </div>
 
-      {filteredLists.map(list => (
-        <TodoList key={list.id} list={list} room={room} username={username} />
+      {sortedLists.length === 0 && (
+        <div className="card empty-state">
+          {activeTab === 'my' ? 
+            "You haven't created any todo lists yet" :
+            "No todo lists are assigned to you"
+          }
+        </div>
+      )}
+
+      {sortedLists.map(list => (
+        <TodoList 
+          key={list.id} 
+          list={list} 
+          room={room} 
+          username={currentUsername} 
+        />
       ))}
 
       {newTodoList && (
         <NewTodoList 
           onClose={() => setNewTodoList(null)}
           room={room}
-          username={username}
+          username={currentUsername}
         />
       )}
     </div>
@@ -61,8 +91,6 @@ function App() {
 }
 
 function TodoList({ list, room, username }) {
-  const [newItemText, setNewItemText] = useState('');
-  
   const items = React.useSyncExternalStore(
     room.collection('todoitem').filter({ listId: list.id }).subscribe,
     room.collection('todoitem').filter({ listId: list.id }).getList
@@ -77,17 +105,17 @@ function TodoList({ list, room, username }) {
   };
 
   const addItem = async (e) => {
-    e.preventDefault();
-    if (!newItemText.trim() || username !== list.creator) return;
+    if (e.key !== 'Enter' || !e.target.value.trim()) return;
+    if (username !== list.creator) return;
 
     await room.collection('todoitem').create({
       listId: list.id,
-      text: newItemText.trim(),
+      text: e.target.value.trim(),
       completed: false,
       created_at: new Date().toISOString()
     });
 
-    setNewItemText('');
+    e.target.value = '';
   };
 
   return (
@@ -102,15 +130,11 @@ function TodoList({ list, room, username }) {
         ))}
       </div>
       {username === list.creator && (
-        <form onSubmit={addItem} className="add-item-form">
-          <input
-            type="text"
-            placeholder="Add new item..."
-            value={newItemText}
-            onChange={(e) => setNewItemText(e.target.value)}
-          />
-          <button type="submit" disabled={!newItemText.trim()}>Add</button>
-        </form>
+        <input
+          type="text"
+          placeholder="Add new item..."
+          onKeyUp={addItem}
+        />
       )}
       {items.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)).map(item => (
         <div 

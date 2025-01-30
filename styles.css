@@ -224,25 +224,16 @@ input[type="search"] {
   margin-bottom: 0.5rem;
 }
 
-.add-item-form {
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-
-.add-item-form input {
-  flex: 1;
-  margin-bottom: 0;
-}
-
-.add-item-form button {
-  white-space: nowrap;
-}
-
 .loading {
   text-align: center;
   padding: 1rem;
   color: var(--text-secondary);
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 2rem;
 }
 
 @media (max-width: 600px) {
@@ -256,14 +247,6 @@ input[type="search"] {
   }
 
   .add-button {
-    width: 100%;
-  }
-  
-  .add-item-form {
-    flex-direction: column;
-  }
-  
-  .add-item-form button {
     width: 100%;
   }
 }

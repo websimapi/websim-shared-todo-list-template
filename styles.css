@@ -127,14 +127,13 @@ input[type="search"] {
 }
 
 .user-search-results {
-  position: absolute;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.25rem;
   max-height: 200px;
   overflow-y: auto;
   width: 100%;
-  z-index: 10;
+  margin-bottom: 1rem;
 }
 
 .user-search-item {

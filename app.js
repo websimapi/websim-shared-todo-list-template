@@ -127,64 +127,41 @@ function TodoList({ list, room, username }) {
 function NewTodoList({ onClose, room, username }) {
   const [title, setTitle] = useState('');
   const [assignees, setAssignees] = useState([]);
-  const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
-  const [tab, setTab] = useState('followers');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchUsers = async () => {
       setLoading(true);
       try {
-        if (tab === 'search' && searchTerm) {
-          const response = await fetch(`/api/v1/users/${searchTerm}`);
-          const data = await response.json();
-          if (data.user) {
-            setSearchResults([data.user]);
+        let allUsers = [];
+        let cursor = null;
+        
+        // Keep fetching until we have all users
+        do {
+          const queryParams = new URLSearchParams({
+            first: 100 // Max allowed per request
+          });
+          
+          if (cursor) {
+            queryParams.set('after', cursor);
           }
-        } else {
-          const endpoint = tab === 'followers' ? 'followers' : 'following';
-          let allUsers = [];
-          let cursor = null;
           
-          // Keep fetching until we have all users
-          do {
-            const queryParams = new URLSearchParams({
-              first: 100 // Max allowed per request
-            });
-            
-            if (cursor) {
-              queryParams.set('after', cursor);
-            }
-            
-            const response = await fetch(`/api/v1/user/${endpoint}?${queryParams}`);
-            const data = await response.json();
-            
-            const users = data[endpoint].data.map(item => {
-              if (tab === 'followers') {
-                return item.follow.user; // For followers
-              } else {
-                return item.follow.user; // For following
-              }
-            }).filter(user => user.username !== username); // Filter out the current user
-            
-            allUsers = [...allUsers, ...users];
-            
-            // Check if there's more data to fetch
-            const meta = data[endpoint].meta;
-            if (meta.has_next_page) {
-              cursor = meta.end_cursor;
-            } else {
-              cursor = null;
-            }
-          } while (cursor);
+          const response = await fetch(`/api/v1/user/following?${queryParams}`);
+          const data = await response.json();
+          const users = data.following.data.map(item => item.follow.user);
           
-          const uniqueUsers = allUsers.filter((user, index, self) =>
-            index === self.findIndex((u) => u.username === user.username)
-          );
+          allUsers = [...allUsers, ...users];
           
-          setSearchResults(uniqueUsers);
-        }
+          // Check if there's more data to fetch
+          if (data.following.meta.has_next_page) {
+            cursor = data.following.meta.end_cursor;
+          } else {
+            cursor = null;
+          }
+        } while (cursor);
+        
+        setSearchResults(allUsers);
       } catch (error) {
         console.error('Error fetching users:', error);
         setSearchResults([]);
@@ -194,7 +171,7 @@ function NewTodoList({ onClose, room, username }) {
     };
 
     fetchUsers();
-  }, [tab, searchTerm, username]);
+  }, []);
 
   const createList = async () => {
     if (!title.trim()) return;
@@ -229,35 +206,7 @@ function NewTodoList({ onClose, room, username }) {
         onChange={(e) => setTitle(e.target.value)}
       />
 
-      <div className="tabs">
-        <div 
-          className={`tab ${tab === 'followers' ? 'active' : ''}`}
-          onClick={() => setTab('followers')}
-        >
-          Followers
-        </div>
-        <div 
-          className={`tab ${tab === 'following' ? 'active' : ''}`}
-          onClick={() => setTab('following')}
-        >
-          Following
-        </div>
-        <div 
-          className={`tab ${tab === 'search' ? 'active' : ''}`}
-          onClick={() => setTab('search')}
-        >
-          Search
-        </div>
-      </div>
-
-      {tab === 'search' && (
-        <input
-          type="search"
-          placeholder="Search users..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-      )}
+      <h3>Select Users from Following</h3>
 
       <div className="user-list">
         {assignees.map(assignee => (

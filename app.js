@@ -156,30 +156,34 @@ function NewTodoList({ onClose, room, username }) {
             if (cursor) {
               queryParams.set('after', cursor);
             }
-
-            // Fixed API endpoint path
-            const response = await fetch(`/api/v1/users/${username}/${endpoint}?${queryParams}`);
+            
+            const response = await fetch(`/api/v1/user/${endpoint}?${queryParams}`);
             const data = await response.json();
             
-            // Extract users from the correct data structure
-            const users = data[endpoint].data.map(item => item.follow.user);
+            const users = data[endpoint].data.map(item => {
+              if (tab === 'followers') {
+                return item.follow.user; // For followers
+              } else {
+                return item.follow.user; // For following
+              }
+            }).filter(user => user.username !== username); // Filter out the current user
             
             allUsers = [...allUsers, ...users];
             
             // Check if there's more data to fetch
-            if (data[endpoint].meta.has_next_page) {
-              cursor = data[endpoint].meta.end_cursor;
+            const meta = data[endpoint].meta;
+            if (meta.has_next_page) {
+              cursor = meta.end_cursor;
             } else {
               cursor = null;
             }
           } while (cursor);
           
-          // Filter out null users and duplicates
-          setSearchResults(allUsers.filter((user, index, self) => 
-            user && 
-            user.username && 
-            index === self.findIndex(u => u.username === user.username)
-          ));
+          const uniqueUsers = allUsers.filter((user, index, self) =>
+            index === self.findIndex((u) => u.username === user.username)
+          );
+          
+          setSearchResults(uniqueUsers);
         }
       } catch (error) {
         console.error('Error fetching users:', error);
@@ -189,10 +193,8 @@ function NewTodoList({ onClose, room, username }) {
       }
     };
 
-    if (username) {  // Only fetch if we have the username
-      fetchUsers();
-    }
-  }, [tab, searchTerm, username]);  // Added username to dependencies
+    fetchUsers();
+  }, [tab, searchTerm, username]);
 
   const createList = async () => {
     if (!title.trim()) return;

@@ -156,12 +156,13 @@ function NewTodoList({ onClose, room, username }) {
             if (cursor) {
               queryParams.set('after', cursor);
             }
-            
-            const response = await fetch(`/api/v1/user/${endpoint}?${queryParams}`);
+
+            // Fixed API endpoint path
+            const response = await fetch(`/api/v1/users/${username}/${endpoint}?${queryParams}`);
             const data = await response.json();
-            const users = data[endpoint].data.map(item => 
-              tab === 'followers' ? item.follow.user : item.follow.user
-            );
+            
+            // Extract users from the correct data structure
+            const users = data[endpoint].data.map(item => item.follow.user);
             
             allUsers = [...allUsers, ...users];
             
@@ -173,7 +174,12 @@ function NewTodoList({ onClose, room, username }) {
             }
           } while (cursor);
           
-          setSearchResults(allUsers);
+          // Filter out null users and duplicates
+          setSearchResults(allUsers.filter((user, index, self) => 
+            user && 
+            user.username && 
+            index === self.findIndex(u => u.username === user.username)
+          ));
         }
       } catch (error) {
         console.error('Error fetching users:', error);
@@ -183,8 +189,10 @@ function NewTodoList({ onClose, room, username }) {
       }
     };
 
-    fetchUsers();
-  }, [tab, searchTerm]);
+    if (username) {  // Only fetch if we have the username
+      fetchUsers();
+    }
+  }, [tab, searchTerm, username]);  // Added username to dependencies
 
   const createList = async () => {
     if (!title.trim()) return;
